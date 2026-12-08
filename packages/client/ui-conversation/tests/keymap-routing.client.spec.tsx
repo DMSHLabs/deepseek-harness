@@ -46,15 +46,16 @@ describe('keymap keydown routing', () => {
     expect(second.hasAttribute('data-composer-composing')).toBe(false)
   })
 
-  it('routes Enter to the keymap submit handler', () => {
+  it('routes exactly Ctrl/Cmd+Enter to submit and leaves plain Enter to the native line break', async () => {
     const editor = createEditor({ namespace: 'keymap-routing', onError: (e) => { throw e } })
     const root = document.createElement('div')
     root.contentEditable = 'true'
     document.body.appendChild(root)
+    onTestFinished(() => { editor.setRootElement(null); root.remove() })
     editor.setRootElement(root)
     registerPlainText(editor)
     const submit = vi.fn()
-    registerComposerKeymap(editor, {
+    onTestFinished(registerComposerKeymap(editor, {
       arbitrate: () => 'pass',
       space: () => false,
       dismissPopup: () => {}, recallHistory: () => false,
@@ -62,11 +63,30 @@ describe('keymap keydown routing', () => {
       submit,
       intakeFiles: () => {},
       pasteText: () => {},
-    })
+    }))
+    editor.update(() => {
+      const paragraph = $createParagraphNode().append($createTextNode('unsent draft'))
+      $getRoot().append(paragraph)
+      paragraph.selectEnd()
+    }, { discrete: true })
+
+    // Plain Enter is not consumed: the editor inserts its native line break.
     fireEvent.keyDown(root, { key: 'Enter' })
-    expect(submit).toHaveBeenCalledWith(false)
-    fireEvent.keyDown(root, { key: 'Enter', metaKey: true })
-    expect(submit).toHaveBeenCalledWith(true)
+    await Promise.resolve()
+    expect(submit).not.toHaveBeenCalled()
+    expect(editor.getEditorState().read(() => $getRoot().getTextContent())).toBe('unsent draft\n')
+
+    // Each platform primary chord submits and consumes the DOM event.
+    const meta = new KeyboardEvent('keydown', { key: 'Enter', metaKey: true, bubbles: true, cancelable: true })
+    root.dispatchEvent(meta)
+    expect(meta.defaultPrevented).toBe(true)
+    expect(submit).toHaveBeenCalledTimes(1)
+    fireEvent.keyDown(root, { key: 'Enter', ctrlKey: true })
+    expect(submit).toHaveBeenCalledTimes(2)
+
+    // A held chord neither inserts a line break nor machine-guns submissions.
+    fireEvent.keyDown(root, { key: 'Enter', ctrlKey: true, repeat: true })
+    expect(submit).toHaveBeenCalledTimes(2)
   })
 
   it.each([

@@ -1,11 +1,11 @@
 /**
  * Composer keymap over the Lexical command layer: menu arbitration
  * (arrows/escape/enter), prompt recall on draft-end arrows, space
- * adjudication, the Enter submit gesture, and paste routing. Registered at
- * CRITICAL priority so it decides before @lexical/plain-text's own
- * Enter/paste defaults; a handler returning false falls through to those
- * defaults (Shift+Enter's line break, ordinary spaces, text paste the bar
- * routes itself).
+ * adjudication, the Cmd/Ctrl+Enter submit gesture, and paste routing.
+ * Registered at CRITICAL priority so it decides before @lexical/plain-text's
+ * own Enter/paste defaults; a handler returning false falls through to those
+ * defaults (plain Enter's and Shift+Enter's line break, ordinary spaces, text
+ * paste the bar routes itself).
  *
  * IME guard: a composition-closing Enter/Space must not submit or adjudicate.
  * KeyboardEvent.isComposing covers most engines; Safari delivers the closing
@@ -38,10 +38,10 @@ export interface ComposerKeymapHandlers {
   dismissPopup(): void
   /** Replace the draft with an adjacent recalled prompt when recall applies; true = the arrow is consumed. */
   recallHistory(direction: 'older' | 'newer'): boolean
-  /** Whether Enter may submit right now (locked/busy states refuse). */
+  /** Whether the Cmd/Ctrl+Enter chord may submit right now (locked/busy states refuse). */
   canSubmit(): boolean
-  /** Plain Enter submits; exactly Ctrl+Enter or Cmd+Enter selects accelerated delivery. */
-  submit(accelerated: boolean): void
+  /** Exactly Ctrl+Enter or Cmd+Enter submits; plain Enter keeps its native line break. */
+  submit(): void
   /**
    * Pasted files with directory metadata supplied by the clipboard entry API.
    * @param files - browser files in clipboard order.
@@ -328,15 +328,18 @@ export function registerComposerKeymap(editor: LexicalEditor, handlers: Composer
         return true
       }
       // Menu-open Enter picks the highlight through arbitration; a
-      // no-highlight menu passes down to the submit gesture.
+      // no-highlight menu passes down to the native line break like plain Enter.
       if (handlers.arbitrate('enter', false) !== 'pass') {
         event?.preventDefault()
         return true
       }
-      event?.preventDefault()
-      if (event?.repeat === true) return true // held-down Enter must not machine-gun sends
+      // Only exactly Ctrl+Enter or Cmd+Enter submits; plain Enter falls through
+      // to the editor's native line break.
+      if (event === null || (!event.ctrlKey && !event.metaKey)) return false
+      event.preventDefault()
+      if (event.repeat === true) return true // held-down Enter must not machine-gun sends
       if (!handlers.canSubmit()) return true
-      handlers.submit(event?.ctrlKey === true || event?.metaKey === true)
+      handlers.submit()
       return true
     }, COMMAND_PRIORITY_CRITICAL),
     editor.registerCommand(PASTE_COMMAND, (event) => {

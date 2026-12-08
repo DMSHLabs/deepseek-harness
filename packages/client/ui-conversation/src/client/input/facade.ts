@@ -60,7 +60,7 @@ export interface SessionInputDeps {
   events?: SessionEventSource | undefined
   /**
    * Steer every still-pending queued message into the running turn, in FIFO
-   * order (the empty-draft accelerated-Enter gesture); absent = unsupported.
+   * order (the empty-draft Cmd/Ctrl+Enter gesture); absent = unsupported.
    */
   steerQueue?: (() => void) | undefined
   /**
@@ -513,7 +513,7 @@ export class SessionInputShell implements SessionInput {
 
   /**
    * Steer every still-pending queued message into the running turn (the
-   * empty-draft accelerated-Enter gesture). Execution belongs to the hub's
+   * empty-draft Cmd/Ctrl+Enter gesture). Execution belongs to the hub's
    * queue choreography; absent dep = the gesture falls back to the machine's
    * empty-draft no-op.
    */

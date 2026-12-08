@@ -142,12 +142,12 @@ export function installDraftKeymap(
       return keyboard.recallHistory(direction)
     },
     canSubmit: () => !gate.current.locked && !gate.current.machineBusy,
-    submit: (accelerated) => {
+    submit: () => {
       const g = gate.current
-      // Empty-draft accelerated Enter acts on the queue instead of the
-      // (empty) draft: the machine rejects empty drafts, so the gesture
-      // steers every still-pending queued message into the running turn.
-      if (accelerated && g.canSteerQueue) {
+      // Empty-draft Cmd/Ctrl+Enter acts on the queue instead of the (empty)
+      // draft: the machine rejects empty drafts, so the chord steers every
+      // still-pending queued message into the running turn.
+      if (g.canSteerQueue) {
         keyboard.steerQueue()
         return
       }
@@ -158,7 +158,7 @@ export function installDraftKeymap(
       keyboard.submit(resolveSubmitMode(
         g.busyEnter,
         g.running,
-        accelerated ? 'accelerated' : 'enter',
+        'enter',
         g.steeringAvailable,
       ), 'enter')
     },

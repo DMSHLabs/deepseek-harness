@@ -94,7 +94,7 @@ interface BenchOptions {
   /** Authoritative queue rows served to the machine overlay (empty = none). */
   queue?: InboxState['next-turn']
   nextStep?: InboxState['next-step']
-  /** The hub's steer-all face (empty-draft accelerated Enter). */
+  /** The hub's steer-all face (empty-draft Cmd/Ctrl+Enter). */
   steerQueue?: () => void
   variant?: 'hero' | 'composer'
   occurrence?: 'main' | 'embedded'
@@ -440,7 +440,7 @@ describe('composer focus handoff', () => {
     act(() => { shell.focus() })
     let settle!: (outcome: SubmitOutcome) => void
     sink.mockImplementationOnce(() => new Promise<SubmitOutcome>((resolve) => { settle = resolve }))
-    fireEvent.keyDown(textarea, { key: 'Enter' })
+    fireEvent.keyDown(textarea, { key: 'Enter', metaKey: true })
     expect(textarea.getAttribute('contenteditable')).toBe('false')
     // A browser moves the keyboard to the body once the focused box stops being editable; jsdom does not.
     act(() => { textarea.blur() })
@@ -461,7 +461,7 @@ describe('composer focus handoff', () => {
     act(() => { shell.focus() })
     let settle!: (outcome: SubmitOutcome) => void
     sink.mockImplementationOnce(() => new Promise<SubmitOutcome>((resolve) => { settle = resolve }))
-    fireEvent.keyDown(textarea, { key: 'Enter' })
+    fireEvent.keyDown(textarea, { key: 'Enter', metaKey: true })
     act(() => { other.focus() })
 
     await act(async () => { settle({ kind: 'success' }) })
@@ -815,7 +815,7 @@ describe('image draft rail', () => {
     expect(removeAttachment).toHaveBeenCalledWith('draft-2')
     let settle!: (outcome: SubmitOutcome) => void
     sink.mockImplementationOnce(() => new Promise<SubmitOutcome>((resolve) => { settle = resolve }))
-    fireEvent.keyDown(textarea, { key: 'Enter' })
+    fireEvent.keyDown(textarea, { key: 'Enter', metaKey: true })
     expect(sink).toHaveBeenCalledWith('', ['draft-1'], 'queue', expect.any(AbortSignal), expect.any(Function))
     // The rail keeps the sent image, and Send shows progress, until the Host accepts the message.
     expect(attachmentOwner(result.slotCalls).attachments).toEqual([attachments[0]])
@@ -837,7 +837,7 @@ describe('image draft rail', () => {
     const { textarea, sink } = result
     let fail!: (outcome: SubmitOutcome) => void
     sink.mockImplementationOnce(() => new Promise<SubmitOutcome>((resolve) => { fail = resolve }))
-    fireEvent.keyDown(textarea, { key: 'Enter' })
+    fireEvent.keyDown(textarea, { key: 'Enter', metaKey: true })
     expect(attachmentOwner(result.slotCalls).attachments).toEqual([attachments[0]])
     await act(async () => { fail({ kind: 'error', text: '图片发送失败' }) })
     await vi.waitFor(() => {
@@ -951,23 +951,24 @@ describe('Enter semantics', () => {
     expect(sink).not.toHaveBeenCalled()
   })
 
-  it('plain Enter submits queue mode through the machine; repeat and empty are suppressed', () => {
+  it('Cmd/Ctrl+Enter submits queue mode through the machine; repeat and empty are suppressed', () => {
     const { textarea, sink } = bench({ draft: 'hello' })
-    fireEvent.keyDown(textarea, { key: 'Enter' })
+    fireEvent.keyDown(textarea, { key: 'Enter', metaKey: true })
     expect(sink).toHaveBeenCalledWith('hello', [], 'queue', expect.any(AbortSignal), expect.any(Function))
     // The submitting-phase lock, not draft emptiness, suppresses the repeat:
     // the draft is still uncleared while the sink round-trip is in flight.
-    fireEvent.keyDown(textarea, { key: 'Enter', repeat: true })
-    fireEvent.keyDown(textarea, { key: 'Enter' })
+    fireEvent.keyDown(textarea, { key: 'Enter', metaKey: true, repeat: true })
+    fireEvent.keyDown(textarea, { key: 'Enter', metaKey: true })
     expect(sink).toHaveBeenCalledTimes(1)
     const empty = bench({ draft: '   ' })
-    fireEvent.keyDown(empty.textarea, { key: 'Enter' })
+    fireEvent.keyDown(empty.textarea, { key: 'Enter', metaKey: true })
     expect(empty.sink).not.toHaveBeenCalled()
   })
 
-  it('non-Enter keys and Shift+Enter fall through to native behavior', () => {
+  it('plain Enter and Shift+Enter fall through to the native line break', () => {
     const { textarea, sink } = bench({ draft: 'hello' })
     fireEvent.keyDown(textarea, { key: 'a' })
+    fireEvent.keyDown(textarea, { key: 'Enter' })
     fireEvent.keyDown(textarea, { key: 'Enter', shiftKey: true })
     expect(sink).not.toHaveBeenCalled()
   })
@@ -979,18 +980,18 @@ describe('Enter semantics', () => {
     expect(sink).not.toHaveBeenCalled() // and not preventDefault'd: native newline
   })
 
-  it('Ctrl/Meta+Enter sends normally while idle and steers while running', () => {
+  it('Ctrl/Meta+Enter sends normally while idle and follows the busy preference while running', () => {
     const idle = bench({ draft: 'hello' })
     fireEvent.keyDown(idle.textarea, { key: 'Enter', metaKey: true })
     expect(idle.sink).toHaveBeenCalledWith('hello', [], 'queue', expect.any(AbortSignal), expect.any(Function))
 
-    const busyCtrl = bench({ running: true, draft: 'steer with ctrl' })
+    const busyCtrl = bench({ running: true, busyEnter: 'steer', draft: 'steer with ctrl' })
     fireEvent.keyDown(busyCtrl.textarea, { key: 'Enter', ctrlKey: true })
     expect(busyCtrl.sink).toHaveBeenCalledWith('steer with ctrl', [], 'steer', expect.any(AbortSignal), expect.any(Function))
 
-    const busyMeta = bench({ running: true, draft: 'steer with cmd' })
+    const busyMeta = bench({ running: true, draft: 'queue with cmd' })
     fireEvent.keyDown(busyMeta.textarea, { key: 'Enter', metaKey: true })
-    expect(busyMeta.sink).toHaveBeenCalledWith('steer with cmd', [], 'steer', expect.any(AbortSignal), expect.any(Function))
+    expect(busyMeta.sink).toHaveBeenCalledWith('queue with cmd', [], 'queue', expect.any(AbortSignal), expect.any(Function))
   })
 
   it('empty-draft Cmd/Ctrl+Enter steers the whole queue instead of submitting', () => {
@@ -1014,8 +1015,8 @@ describe('Enter semantics', () => {
     expect(idle.steerQueue).not.toHaveBeenCalled()
     expect(idle.sink).not.toHaveBeenCalled()
 
-    // Plain Enter never steers the queue, even under the busy Steer preference.
-    const plain = bench({ running: true, busyEnter: 'steer', queue: [row('q-1')], steerQueue: vi.fn() })
+    // Plain Enter keeps the draft: it neither steers the queue nor submits.
+    const plain = bench({ running: true, busyEnter: 'steer', queue: [row('q-1')], steerQueue: vi.fn(), draft: '草稿' })
     fireEvent.keyDown(plain.textarea, { key: 'Enter' })
     expect(plain.steerQueue).not.toHaveBeenCalled()
     expect(plain.sink).not.toHaveBeenCalled()
@@ -1051,15 +1052,15 @@ describe('Enter semantics', () => {
     expect(steering.sink).not.toHaveBeenCalled()
   })
 
-  it('draft content outranks the queue: accelerated Enter steers the draft only', () => {
+  it('draft content outranks the queue: Cmd/Ctrl+Enter submits the draft instead of steering the queue', () => {
     const steerQueue = vi.fn()
     const { textarea, sink } = bench({ running: true, queue: [row('q-1')], draft: '插话', steerQueue })
     fireEvent.keyDown(textarea, { key: 'Enter', ctrlKey: true })
-    expect(sink).toHaveBeenCalledWith('插话', [], 'steer', expect.any(AbortSignal), expect.any(Function))
+    expect(sink).toHaveBeenCalledWith('插话', [], 'queue', expect.any(AbortSignal), expect.any(Function))
     expect(steerQueue).not.toHaveBeenCalled()
   })
 
-  it('empty-draft accelerated Enter without a steerQueue face stays a silent no-op', () => {
+  it('empty-draft Cmd/Ctrl+Enter without a steerQueue face stays a silent no-op', () => {
     const { textarea, sink } = bench({ running: true, queue: [row('q-1')] })
     fireEvent.keyDown(textarea, { key: 'Enter', metaKey: true })
     expect(sink).not.toHaveBeenCalled()
@@ -1140,16 +1141,20 @@ describe('Enter semantics', () => {
     try {
       const { textarea, sink } = bench({ draft: 'hello' })
       fireEvent.compositionStart(textarea)
+      // Plain Enter only confirms the IME candidate.
       fireEvent.keyDown(textarea, { key: 'Enter' })
       expect(sink).not.toHaveBeenCalled()
       fireEvent.compositionEnd(textarea)
       // Safari delivers the closing keydown before the deferred clear.
-      fireEvent.keyDown(textarea, { key: 'Enter' })
+      fireEvent.keyDown(textarea, { key: 'Enter', metaKey: true })
       expect(sink).not.toHaveBeenCalled()
       vi.advanceTimersByTime(20)
       fireEvent.keyDown(textarea, { key: 'Enter', keyCode: 229 })
       expect(sink).not.toHaveBeenCalled()
+      // Plain Enter stays a line break afterwards; only the chord submits.
       fireEvent.keyDown(textarea, { key: 'Enter' })
+      expect(sink).not.toHaveBeenCalled()
+      fireEvent.keyDown(textarea, { key: 'Enter', metaKey: true })
       expect(sink).toHaveBeenCalledTimes(1)
     } finally {
       vi.useRealTimers()
@@ -1247,7 +1252,7 @@ describe('running and lock semantics', () => {
     const { view, textarea, stop, sink } = bench({ running: true, draft: '排队消息' })
     let settle!: (outcome: SubmitOutcome) => void
     sink.mockImplementationOnce(() => new Promise<SubmitOutcome>((resolve) => { settle = resolve }))
-    fireEvent.keyDown(textarea, { key: 'Enter' })
+    fireEvent.keyDown(textarea, { key: 'Enter', metaKey: true })
     const sending = view.getByRole('button', { name: '正在发送消息' }) as HTMLButtonElement
     expect(sending.disabled).toBe(true)
     fireEvent.click(view.getByRole('button', { name: '停止生成' }))
@@ -1263,7 +1268,7 @@ describe('running and lock semantics', () => {
     const { view, textarea, stop, sink } = bench({ running: true, draft: '排队消息', subagent: CONTINUABLE_CHILD })
     let settle!: (outcome: SubmitOutcome) => void
     sink.mockImplementationOnce(() => new Promise<SubmitOutcome>((resolve) => { settle = resolve }))
-    fireEvent.keyDown(textarea, { key: 'Enter' })
+    fireEvent.keyDown(textarea, { key: 'Enter', metaKey: true })
     const sending = view.getByRole('button', { name: '正在发送消息' }) as HTMLButtonElement
     expect(sending.disabled).toBe(true)
     fireEvent.click(view.getByRole('button', { name: '停止生成' }))
@@ -1356,7 +1361,7 @@ describe('running and lock semantics', () => {
     expect(inline.button.disabled).toBe(false)
   })
 
-  it('explains on Enter why uploads hold the send, naming a Host refusal', () => {
+  it('explains on Cmd/Ctrl+Enter why uploads hold the send, naming a Host refusal', () => {
     const limits = {
       maxImageBytes: 1024 * 1024,
       maxImagesPerMessage: 2,
@@ -1373,7 +1378,7 @@ describe('running and lock semantics', () => {
     }
     const enterWith = (upload: NonNullable<BenchOptions['fileUploads']>[string]): string | null => {
       const result = bench({ draft: '带图', attachments: [image], fileUploads: { [image.id]: upload }, imageLimits: limits })
-      fireEvent.keyDown(result.textarea, { key: 'Enter' })
+      fireEvent.keyDown(result.textarea, { key: 'Enter', metaKey: true })
       expect(result.sink).not.toHaveBeenCalled()
       const text = result.view.getByRole('alert').textContent
       cleanup()
@@ -1425,9 +1430,9 @@ describe('running and lock semantics', () => {
     expect(sink).not.toHaveBeenCalled()
   })
 
-  it('running plain Enter follows the busy-state Steer preference', () => {
+  it('running Cmd/Ctrl+Enter follows the busy-state Steer preference', () => {
     const { textarea, sink } = bench({ running: true, busyEnter: 'steer', draft: '直接插话' })
-    fireEvent.keyDown(textarea, { key: 'Enter' })
+    fireEvent.keyDown(textarea, { key: 'Enter', metaKey: true })
     expect(sink).toHaveBeenCalledWith('直接插话', [], 'steer', expect.any(AbortSignal), expect.any(Function))
   })
 
@@ -1466,14 +1471,14 @@ describe('running and lock semantics', () => {
     expect(view.getByLabelText('发送消息')).toBeTruthy()
   })
 
-  it('running Cmd/Ctrl+Enter uses the opposite of the busy-state Enter preference', () => {
-    const meta = bench({ running: true, busyEnter: 'steer', draft: '排到下一轮' })
+  it('running Cmd/Ctrl+Enter uses the busy-state preference exactly like the Send button', () => {
+    const meta = bench({ running: true, busyEnter: 'steer', draft: '插话发送' })
     fireEvent.keyDown(meta.textarea, { key: 'Enter', metaKey: true })
-    expect(meta.sink).toHaveBeenCalledWith('排到下一轮', [], 'queue', expect.any(AbortSignal), expect.any(Function))
+    expect(meta.sink).toHaveBeenCalledWith('插话发送', [], 'steer', expect.any(AbortSignal), expect.any(Function))
 
-    const ctrl = bench({ running: true, busyEnter: 'steer', draft: 'also queue' })
+    const ctrl = bench({ running: true, draft: '排队发送' })
     fireEvent.keyDown(ctrl.textarea, { key: 'Enter', ctrlKey: true })
-    expect(ctrl.sink).toHaveBeenCalledWith('also queue', [], 'queue', expect.any(AbortSignal), expect.any(Function))
+    expect(ctrl.sink).toHaveBeenCalledWith('排队发送', [], 'queue', expect.any(AbortSignal), expect.any(Function))
   })
 
   it('running continuable subagent uses the ordinary Stop/Send primary seat', async () => {
@@ -1615,17 +1620,13 @@ describe('running and lock semantics', () => {
         mode: 'continuable' as const,
       },
     }
-    const plain = bench({ running: true, busyEnter: 'steer', draft: 'plain', subagent })
-    fireEvent.keyDown(plain.textarea, { key: 'Enter' })
-    expect(plain.sink).toHaveBeenCalledWith('plain', [], 'steer', expect.any(AbortSignal), expect.any(Function))
+    const steer = bench({ running: true, busyEnter: 'steer', draft: 'steer', subagent })
+    fireEvent.keyDown(steer.textarea, { key: 'Enter', metaKey: true })
+    expect(steer.sink).toHaveBeenCalledWith('steer', [], 'steer', expect.any(AbortSignal), expect.any(Function))
 
-    const accelerated = bench({ running: true, draft: 'accelerated', subagent })
-    fireEvent.keyDown(accelerated.textarea, { key: 'Enter', metaKey: true })
-    expect(accelerated.sink).toHaveBeenCalledWith('accelerated', [], 'steer', expect.any(AbortSignal), expect.any(Function))
-
-    const opposite = bench({ running: true, busyEnter: 'steer', draft: 'opposite', subagent })
-    fireEvent.keyDown(opposite.textarea, { key: 'Enter', metaKey: true })
-    expect(opposite.sink).toHaveBeenCalledWith('opposite', [], 'queue', expect.any(AbortSignal), expect.any(Function))
+    const queue = bench({ running: true, draft: 'queue', subagent })
+    fireEvent.keyDown(queue.textarea, { key: 'Enter', metaKey: true })
+    expect(queue.sink).toHaveBeenCalledWith('queue', [], 'queue', expect.any(AbortSignal), expect.any(Function))
   })
 
   it('disabled (session removed) locks the textarea and chrome', () => {
@@ -1787,7 +1788,7 @@ describe('running and lock semantics', () => {
         fireEvent.mouseDown(button, { button: 0 })
         fireEvent.click(button)
       } else {
-        fireEvent.keyDown(textarea, { key: 'Enter' })
+        fireEvent.keyDown(textarea, { key: 'Enter', metaKey: true })
       }
       await act(async () => {})
       expect(sink).toHaveBeenLastCalledWith(`send by ${gesture}`, [], 'queue', expect.any(AbortSignal), expect.any(Function))
@@ -1803,7 +1804,7 @@ describe('running and lock semantics', () => {
       )
       textarea.focus()
     })
-    fireEvent.keyDown(textarea, { key: 'Enter' })
+    fireEvent.keyDown(textarea, { key: 'Enter', metaKey: true })
     await act(async () => {})
     expect(shell.snapshot.phase).toBe('claimed')
     expect(shell.snapshot.draft).toBe('/goal ')

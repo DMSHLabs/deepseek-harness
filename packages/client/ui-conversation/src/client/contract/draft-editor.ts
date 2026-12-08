@@ -82,7 +82,7 @@ export interface ComposerKeyboard {
   submit(mode: InputSubmitMode, source?: 'click' | 'enter'): void
   /**
    * Steer every still-pending queued message into the running turn (the
-   * empty-draft accelerated-Enter gesture; the queue dock's per-row steer
+   * empty-draft Cmd/Ctrl+Enter gesture; the queue dock's per-row steer
    * button is the same operation applied to the whole queue).
    */
   steerQueue(): void

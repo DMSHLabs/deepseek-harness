@@ -1014,7 +1014,7 @@ describe('draft image dimension probe', () => {
   })
 })
 
-describe('InputHub queue steering (empty-draft accelerated Enter)', () => {
+describe('InputHub queue steering (empty-draft Cmd/Ctrl+Enter)', () => {
   const row = (id: string): UserMessage => ({
     id: id as never,
     role: 'user',
