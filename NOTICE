@@ -1,0 +1,10 @@
+﻿NOTICE
+
+Portions of this fork are original work by Lin (https://linline.net/),
+Copyright (c) 2026 Lin.
+
+The upstream project and its files remain under their original copyright
+and license (see LICENSE); this NOTICE covers only Lin's contributions:
+the local compaction defaults, the manual-compaction guard integration,
+the composer/send gesture change, the delegation-guidance change, and the
+POSIX snapshot refresh workflow.
