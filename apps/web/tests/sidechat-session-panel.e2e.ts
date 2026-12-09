@@ -57,10 +57,10 @@ describe('web e2e: side conversations in the Session panel', () => {
     await showSessionPanel(page)
     expect(await section.count()).toBe(0)
     await input.fill('/side')
-    await input.press('Enter')
+    await input.press('ControlOrMeta+Enter')
     await sideTab.waitFor()
     await input.fill('/side')
-    await input.press('Enter')
+    await input.press('ControlOrMeta+Enter')
     const sideTabs = page.getByRole('tab', { name: `${TITLE} (` })
     await expect.poll(() => sideTabs.count()).toBe(2)
     // The expanded right sidebar leaves the docked panel no room; collapsing it docks the panel again.

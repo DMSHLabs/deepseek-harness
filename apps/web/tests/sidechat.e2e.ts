@@ -61,7 +61,7 @@ describe('web e2e: side conversations', () => {
     await mainEditable.waitFor()
     await page.getByText(INHERITED_PROMPT).first().waitFor()
     await mainEditable.fill('/side')
-    await mainEditable.press('Enter')
+    await mainEditable.press('ControlOrMeta+Enter')
     await sideTab.waitFor()
     await sideInput.waitFor()
     expect(await mainInput.count()).toBe(1)
@@ -73,7 +73,7 @@ describe('web e2e: side conversations', () => {
 
     // Side conversations do not nest: `/side` inside one is declined with a notice and opens no tab.
     await sideInput.fill('/side')
-    await sideInput.press('Enter')
+    await sideInput.press('ControlOrMeta+Enter')
     await page.getByText('A side conversation cannot start another side conversation.').waitFor()
     expect(await sideTab.count()).toBe(1)
     expect(await page.getByRole('tab', { name: `${TITLE} (2)` }).count()).toBe(0)
@@ -91,7 +91,7 @@ describe('web e2e: side conversations', () => {
     const sideTabs = page.getByRole('tab', { name: new RegExp(`${TITLE} \\(\\d+\\)`) })
     const side = async (number: number): Promise<void> => {
       await mainEditable.fill('/side')
-      await mainEditable.press('Enter')
+      await mainEditable.press('ControlOrMeta+Enter')
       await page.getByRole('tab', { name: `${TITLE} (${String(number)})` }).waitFor()
       await expect.poll(() => mainEditable.textContent()).toBe('')
     }

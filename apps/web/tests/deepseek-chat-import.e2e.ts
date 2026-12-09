@@ -146,7 +146,7 @@ it('continues a Session imported from a DeepSeek chat export with one model turn
     await input.waitFor({ timeout: 15_000 })
     const settled = scaffold.whenTurnSettled()
     await input.fill(PROMPT)
-    await input.press('Enter')
+    await input.press('ControlOrMeta+Enter')
     const sessionId = await settled
     expect(sessionIds).toContain(sessionId)
 

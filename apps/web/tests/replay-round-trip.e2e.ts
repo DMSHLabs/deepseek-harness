@@ -139,7 +139,7 @@ describe('web e2e: fresh round trip through the real assembly', () => {
       try {
         const echoCapture = input.evaluate(async (element, prompt) => {
           element.dispatchEvent(new KeyboardEvent('keydown', {
-            key: 'Enter', code: 'Enter', bubbles: true, cancelable: true,
+            key: 'Enter', code: 'Enter', bubbles: true, cancelable: true, ctrlKey: true,
           }))
           // sendSession registered its paint yield first; this frame observes the
           // composer holding the message while the POST is still held.

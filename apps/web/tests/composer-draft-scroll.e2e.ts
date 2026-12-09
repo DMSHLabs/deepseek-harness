@@ -87,7 +87,7 @@ function conversationScroll(page: Page): Promise<{ top: number; scrollable: bool
 
 /**
  * Replace the draft through real gestures: select-all, delete, then insert
- * the rows with soft line breaks (the composer's Enter submits).
+ * the rows with soft line breaks (Shift+Enter).
  * @param page - the page under test.
  * @param rows - draft lines; a trailing empty row leaves a trailing newline.
  */

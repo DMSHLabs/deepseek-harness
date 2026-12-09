@@ -72,7 +72,7 @@ describe.skipIf(webSnapshotMode() === 'record')('web e2e: PTC answered question'
     const settled = scaffold!.whenTurnSettled(60_000)
     const input = page.locator('[data-composer-input]').first()
     await input.fill('Ask me which color to retain.')
-    await input.press('Enter')
+    await input.press('ControlOrMeta+Enter')
     const composer = page.locator('[data-question-key]')
     await composer.waitFor({ state: 'visible' })
     // The program call stays collapsed while it waits for the answer, so the question surface is the
