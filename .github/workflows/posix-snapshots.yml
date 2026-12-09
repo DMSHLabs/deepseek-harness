@@ -1,0 +1,40 @@
+name: posix-snapshots
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.28.5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'pnpm'
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: Build
+        run: pnpm run build
+      - name: Snapshot refresh (POSIX lane)
+        run: DSH_SNAPSHOT=refresh pnpm run test:snapshot
+      - name: Show changes
+        run: |
+          git status --short
+          git diff --stat
+          git diff > snapshot-refresh.diff
+      - name: Upload snapshots and diff
+        uses: actions/upload-artifact@v4
+        with:
+          name: posix-snapshots
+          path: |
+            snapshots/
+            snapshot-refresh.diff
+          if-no-files-found: warn
