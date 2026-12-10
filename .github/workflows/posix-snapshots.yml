@@ -28,7 +28,7 @@ jobs:
       - name: Build
         run: pnpm run build
       - name: Snapshot refresh (POSIX lane)
-        run: DSH_SNAPSHOT=refresh pnpm run test:snapshot
+        run: pnpm run test:snapshot:refresh
       - name: Commit refreshed snapshots
         run: |
           git config user.name "dsh-ci"
